@@ -238,7 +238,8 @@ describe("Atlas SQLite synchronization", () => {
          'entity-cid'::VARCHAR AS cid,
          'property-cid'::VARCHAR AS property_cid,
          'schema-cid'::VARCHAR AS data_group_cid,
-         'parcel-2'::VARCHAR AS parcel_identifier`;
+         'parcel-2'::VARCHAR AS parcel_identifier,
+         'a=1'::VARCHAR AS "multiValueQueryString"`;
       await publish(directory, "d", select, bodies, { "2025": 1, "2026": 2 });
       await expect(sync("staging-wrong-list")).rejects.toThrow(
         /package 2026 .* has 1 records .* names 2/u,

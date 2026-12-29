@@ -98,6 +98,9 @@ function targetType(
   return backend === "postgres" ? "DOUBLE PRECISION" : "REAL";
 }
 
+/** Columns have the names of the lexicon, also `multiValueQueryString`. */
+const COLUMN_PATTERN = /^[a-z][A-Za-z0-9]*(?:_[A-Za-z0-9]+)*$/u;
+
 export async function inspectAtlasParquet(
   connection: DuckDBConnection,
   files: readonly string[],
@@ -110,7 +113,7 @@ export async function inspectAtlasParquet(
   return reader.getRowObjectsJson().map((row) => {
     const name = String(row.column_name ?? "");
     const sourceType = String(row.column_type ?? "");
-    if (!ATLAS_IDENTIFIER_PATTERN.test(name)) {
+    if (!COLUMN_PATTERN.test(name)) {
       throw new Error(`Invalid Atlas Parquet column identifier ${name}`);
     }
     return { canonicalType: canonicalAtlasType(sourceType), name };

@@ -3,7 +3,7 @@ import { z } from "zod";
 
 const COUNTY_IDENTIFIER_PATTERN = /^[a-z0-9]+(?:-[a-z0-9]+)*$/u;
 
-/** Data-group, table, and column names: snake_case starting with a letter. */
+/** Data-group and table names: snake_case starting with a letter. */
 export const ATLAS_IDENTIFIER_PATTERN = /^[a-z][a-z0-9]*(?:_[a-z0-9]+)*$/u;
 
 const CountyIdentifierSchema = z
