@@ -4,6 +4,7 @@ import { sha256 } from "multiformats/hashes/sha2";
 import { describe, expect, it } from "vitest";
 
 import {
+  ArchiveRootSchema,
   AtlasIndexV1Schema,
   CountyIndexV1Schema,
   CountyTablesV1Schema,
@@ -154,6 +155,37 @@ describe("Atlas v1 contracts", () => {
         shards: [shard],
       }).success,
     ).toBe(false);
+  });
+
+  it("tells the archive roots of a data group apart", async () => {
+    const [schema, archive] = [await cid("schema"), await cid("archive")];
+    const index = { schema, count: 1, shards: [archive] };
+    const list = {
+      label: "DataGroupPackages",
+      version: 1,
+      schema,
+      count: 1,
+      packages: { "2026": { cid: CID.parse(archive), count: 1 } },
+    };
+    const accepts = (value: unknown) =>
+      ArchiveRootSchema.safeParse(value).success;
+
+    expect(accepts({ ...index, label: "DataGroupIndex", version: 2 })).toBe(
+      true,
+    );
+    expect(ArchiveRootSchema.parse(list)).toEqual({
+      ...list,
+      packages: { "2026": { cid: archive, count: 1 } },
+    });
+    for (const wrong of [
+      { ...index, label: "DataGroupIndex", version: 3 },
+      { ...list, version: 2 },
+      { ...list, packages: {} },
+      { ...list, packages: { "../2026": list.packages["2026"] } },
+      { ...list, packages: { "2026": archive } },
+    ]) {
+      expect(accepts(wrong)).toBe(false);
+    }
   });
 
   it("accepts valid CountyTables and binds it to the CountyIndex root", async () => {

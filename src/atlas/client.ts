@@ -4,11 +4,12 @@ import path from "node:path";
 import { randomUUID } from "node:crypto";
 
 import {
+  ArchiveRootSchema,
   AtlasIndexV1Schema,
-  CountyIndexV1Schema,
+  DataGroupIndexV2Schema,
   parseCountyTablesV1,
+  type ArchiveRoot,
   type AtlasIndexV1,
-  type CountyIndexV1,
   type CountyTablesV1,
 } from "./contracts.ts";
 import {
@@ -74,11 +75,37 @@ async function verifiedDagJson(
   }
 }
 
-export async function fetchCountyIndex(
+/**
+ * Read the root of a data group's archive. For a list of packages, the root of
+ * each package is read as well and has to agree with the list.
+ */
+export async function fetchArchiveRoot(
   cid: string,
   options: AtlasGatewayFetchOptions = {},
-): Promise<CountyIndexV1> {
-  return CountyIndexV1Schema.parse(await verifiedDagJson(cid, options));
+): Promise<ArchiveRoot> {
+  const root = ArchiveRootSchema.parse(await verifiedDagJson(cid, options));
+  if (root.label !== "DataGroupPackages") {
+    return root;
+  }
+  let records = 0;
+  for (const [name, listed] of Object.entries(root.packages)) {
+    const index = DataGroupIndexV2Schema.parse(
+      await verifiedDagJson(listed.cid, options),
+    );
+    if (index.count !== listed.count || index.schema !== root.schema) {
+      throw new Error(
+        `Atlas package ${name} (${listed.cid}) has ${index.count} records of schema ${index.schema}, ` +
+          `but its list ${cid} names ${listed.count} of ${root.schema}`,
+      );
+    }
+    records += index.count;
+  }
+  if (records !== root.count) {
+    throw new Error(
+      `Atlas package list ${cid} declares ${root.count} records but its packages hold ${records}`,
+    );
+  }
+  return root;
 }
 
 export async function fetchCountyTables(

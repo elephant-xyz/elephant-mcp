@@ -60,7 +60,10 @@ The command:
 
 1. Resolves the Atlas IPNS index through the configured gateways.
 2. Computes the index CID from its bytes.
-3. Verifies `CountyIndex`, `CountyTables`, and UnixFS Parquet CIDs.
+3. Verifies archive roots (`CountyIndex` or `DataGroupIndex`), `CountyTables`,
+   and UnixFS Parquet CIDs. The `cid` of a large data group can also be a
+   `DataGroupPackages` list of several archives, such as one per recording
+   year. Its tables are still one set.
 4. Reads changed Parquet parts through DuckDB and loads them into SQL in
    batches.
 5. Applies replacements and withdrawals atomically.

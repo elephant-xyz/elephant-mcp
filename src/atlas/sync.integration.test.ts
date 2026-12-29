@@ -62,6 +62,7 @@ async function publish(
   revision: string,
   select: string,
   bodies: Map<string, Uint8Array>,
+  years?: Record<string, number>,
 ) {
   const parquet = await writeParquet(
     path.join(directory, `${revision}.parquet`),
@@ -74,10 +75,14 @@ async function publish(
     properties: 1,
     shards: [await rawCid(revision)],
   });
+  const schema = await rawCid("county schema");
+  const root = years
+    ? await packageList(schema.toString(), years, bodies)
+    : countyIndex;
   const countyTables = await dagJsonBlock({
     label: "CountyTables",
     version: 1,
-    county_root: countyIndex.cid,
+    county_root: root.cid,
     part_size_bytes: 1_073_741_824,
     codec: "zstd",
     tables: {
@@ -102,8 +107,8 @@ async function publish(
             fips: "12071",
             groups: {
               county: {
-                cid: countyIndex.cid.toString(),
-                schema: (await rawCid("county schema")).toString(),
+                cid: root.cid.toString(),
+                schema: schema.toString(),
                 tables: countyTables.cid.toString(),
                 published_at: "2026-09-21T17:23:52.000Z",
               },
@@ -113,10 +118,38 @@ async function publish(
       }),
     ),
   );
-  bodies.set(`/ipfs/${countyIndex.cid}?format=raw`, countyIndex.bytes);
+  bodies.set(`/ipfs/${root.cid}?format=raw`, root.bytes);
   bodies.set(`/ipfs/${countyTables.cid}?format=raw`, countyTables.bytes);
   bodies.set(`/ipfs/${partCid}`, parquet);
-  return countyIndex.cid.toString();
+  return root.cid.toString();
+}
+
+/** A raw list of one DataGroupIndex per year, with the given record counts. */
+async function packageList(
+  schema: string,
+  years: Record<string, number>,
+  bodies: Map<string, Uint8Array>,
+) {
+  const packages: Record<string, { cid: CID; count: number }> = {};
+  for (const [year, count] of Object.entries(years)) {
+    const index = await dagJsonBlock({
+      label: "DataGroupIndex",
+      version: 2,
+      schema,
+      count: 1,
+      shards: [await rawCid(year)],
+    });
+    packages[year] = { cid: index.cid, count };
+    bodies.set(`/ipfs/${index.cid}?format=raw`, index.bytes);
+  }
+  const { bytes } = await dagJsonBlock({
+    label: "DataGroupPackages",
+    version: 1,
+    schema,
+    count: Object.keys(years).length,
+    packages,
+  });
+  return { bytes, cid: CID.createV1(raw.code, await sha256.digest(bytes)) };
 }
 
 describe("Atlas SQLite synchronization", () => {
@@ -199,6 +232,28 @@ describe("Atlas SQLite synchronization", () => {
       expect(
         await connections.read("SELECT cid, historic FROM property"),
       ).toEqual([{ cid: "entity-cid", historic: 1 }]);
+
+      // The same group as a list of packages: one set of tables is loaded.
+      const select = `SELECT
+         'entity-cid'::VARCHAR AS cid,
+         'property-cid'::VARCHAR AS property_cid,
+         'schema-cid'::VARCHAR AS data_group_cid,
+         'parcel-2'::VARCHAR AS parcel_identifier`;
+      await publish(directory, "d", select, bodies, { "2025": 1, "2026": 2 });
+      await expect(sync("staging-wrong-list")).rejects.toThrow(
+        /package 2026 .* has 1 records .* names 2/u,
+      );
+      const listCid = await publish(directory, "e", select, bodies, {
+        "2025": 1,
+        "2026": 1,
+      });
+      expect(await sync("staging-packages")).toMatchObject({ groupsLoaded: 1 });
+      expect(
+        await connections.read("SELECT parcel_identifier FROM property"),
+      ).toEqual([{ parcel_identifier: "parcel-2" }]);
+      expect(
+        await connections.read("SELECT archive_cid FROM atlas_state"),
+      ).toEqual([{ archive_cid: listCid }]);
 
       bodies.set(
         "/ipns/k51-test?format=raw",

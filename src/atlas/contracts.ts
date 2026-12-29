@@ -140,6 +140,45 @@ export const CountyIndexV1Schema = z
   })
   .strict();
 
+/** The root of an archive that holds one data group. */
+export const DataGroupIndexV2Schema = z
+  .object({
+    label: z.literal("DataGroupIndex"),
+    version: z.literal(2),
+    schema: CidV1Schema,
+    count: safeCountSchema,
+    shards: z.array(CidV1Schema),
+  })
+  .strict();
+
+/**
+ * The list that stands for a data group published as several archives, such as
+ * one per recording year. It is a raw block, so its links are not followed.
+ */
+export const DataGroupPackagesV1Schema = z
+  .object({
+    label: z.literal("DataGroupPackages"),
+    version: z.literal(1),
+    schema: CidV1Schema,
+    count: safeCountSchema,
+    packages: z
+      .record(
+        z.string().regex(/^[a-z0-9_-]+$/u, "invalid package name"),
+        z.object({ cid: CidV1Schema, count: safeCountSchema }).strict(),
+      )
+      .refine((packages) => Object.keys(packages).length > 0, {
+        message: "expected at least one package",
+      }),
+  })
+  .strict();
+
+/** What the `cid` of an Atlas data group can point at. */
+export const ArchiveRootSchema = z.discriminatedUnion("label", [
+  CountyIndexV1Schema,
+  DataGroupIndexV2Schema,
+  DataGroupPackagesV1Schema,
+]);
+
 export const CountyTablePartV1Schema = z
   .object({
     cid: CidV1Schema,
@@ -240,5 +279,5 @@ export function parseCountyTablesV1(
 }
 
 export type AtlasIndexV1 = z.infer<typeof AtlasIndexV1Schema>;
-export type CountyIndexV1 = z.infer<typeof CountyIndexV1Schema>;
+export type ArchiveRoot = z.infer<typeof ArchiveRootSchema>;
 export type CountyTablesV1 = z.infer<typeof CountyTablesV1Schema>;

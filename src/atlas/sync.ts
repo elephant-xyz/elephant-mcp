@@ -14,7 +14,7 @@ import {
 import { parseAtlasDatabaseUrl } from "./backend.ts";
 import {
   downloadAtlasPart,
-  fetchCountyIndex,
+  fetchArchiveRoot,
   fetchCountyTables,
   resolveAtlasIndex,
 } from "./client.ts";
@@ -130,7 +130,7 @@ async function stageGroup(args: {
   group: AtlasStateRow;
   runDirectory: string;
 }): Promise<StagedGroup> {
-  await fetchCountyIndex(args.group.archiveCid, args.fetchOptions);
+  await fetchArchiveRoot(args.group.archiveCid, args.fetchOptions);
   const tablesBlock = await fetchCountyTables(
     args.group.tablesCid,
     args.group.archiveCid,
