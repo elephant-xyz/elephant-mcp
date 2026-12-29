@@ -86,6 +86,7 @@ async function publish(
     part_size_bytes: 1_073_741_824,
     codec: "zstd",
     tables: {
+      properties: { rows: 0, parts: [] },
       property: {
         rows: 1,
         parts: [

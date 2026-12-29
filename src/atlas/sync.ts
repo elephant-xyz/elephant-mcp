@@ -142,6 +142,8 @@ async function stageGroup(args: {
   let rows = 0;
 
   for (const [name, table] of Object.entries(tablesBlock.tables)) {
+    // A standalone group, such as mortgage, lists `properties` without rows.
+    if (table.parts.length === 0) continue;
     const files: string[] = [];
     for (const part of table.parts) {
       const downloaded = await downloadAtlasPart(
